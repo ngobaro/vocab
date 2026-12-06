@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Deck, Mode } from '../lib/types';
@@ -12,22 +13,68 @@ export const MODE_INFO: Record<Mode, { icon: string; title: string; desc: string
 
 export function ModePicker({ deck, onClose }: { deck: Deck; onClose: () => void }) {
   const nav = useNavigate();
-  const [mode, setMode] = useState<Mode>(deck.defaultMode ?? 'mixed');
+
+  const [modes, setModes] = useState<Mode[]>([deck.defaultMode ?? 'mixed']);
+
+  const toggleMode = (m: Mode) => {
+    setModes((prev) =>
+      prev.includes(m)
+        ? prev.filter((item) => item !== m)
+        : [...prev, m]
+    );
+  };
+
+  const allModes: Mode[] = ['mixed', 'choose', 'listen', 'type'];
+
+  const toggleAll = () => {
+    setModes((prev) =>
+      prev.length === allModes.length ? [] : [...allModes]
+    );
+  };
+
   return (
     <Modal title={`Khảo: ${deck.name}`} onClose={onClose}>
       <p className="muted">
-        Hôm nay: {deck.today.percent}% ({deck.today.answered}/{deck.today.planned}) · Đến hạn: {deck.dueCount} từ
+        Hôm nay: {deck.today.percent}% ({deck.today.answered}/{deck.today.planned})
+        · Đến hạn: {deck.dueCount} từ
       </p>
+
       <div className="stack">
-        {(Object.keys(MODE_INFO) as Mode[]).map((m) => (
-          <label key={m} className={`option ${mode === m ? 'selected' : ''}`}>
-            <input type="radio" name="mode" checked={mode === m} onChange={() => setMode(m)} />
+        <label className="option">
+          <input
+            type="checkbox"
+            checked={modes.length === allModes.length}
+            onChange={toggleAll}
+          />
+          <b>Chọn tất cả chế độ</b>
+        </label>
+
+        {allModes.map((m) => (
+          <label key={m} className={`option ${modes.includes(m) ? 'selected' : ''}`}>
+            <input
+              type="checkbox"
+              checked={modes.includes(m)}
+              onChange={() => toggleMode(m)}
+            />
             <span className="opt-icon">{MODE_INFO[m].icon}</span>
-            <span><b>{MODE_INFO[m].title}</b><br /><small className="muted">{MODE_INFO[m].desc}</small></span>
+            <span>
+              <b>{MODE_INFO[m].title}</b>
+              <br />
+              <small className="muted">{MODE_INFO[m].desc}</small>
+            </span>
           </label>
         ))}
       </div>
-      <button className="btn primary block" onClick={() => nav(`/study/${deck.id}?mode=${mode}`)}>Bắt đầu khảo</button>
+
+      <button
+        className="btn primary block"
+        disabled={modes.length === 0}
+        onClick={() =>
+          nav(`/study/${deck.id}?modes=${modes.join(',')}`)
+        }
+      >
+        Bắt đầu khảo
+      </button>
     </Modal>
   );
 }
