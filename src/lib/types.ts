@@ -1,0 +1,70 @@
+export type Mode = 'choose' | 'listen' | 'type' | 'mixed';
+export type CardMode = 'choose' | 'listen' | 'type';
+
+export interface User { id: string; phone: string; displayName: string | null }
+export interface AuthResult { user: User; accessToken: string; refreshToken: string }
+
+export interface Deck {
+  id: string;
+  name: string;
+  description: string | null;
+  newPerDay: number;
+  reviewPerDay: number;
+  defaultMode: Mode;
+  wordCount: number;
+  dueCount: number;
+  today: { planned: number; answered: number; percent: number };
+}
+
+export interface Word {
+  id: string;
+  deckId: string;
+  term: string;
+  pos: string | null;
+  meaning: string;
+  example: string | null;
+  audioUrl: string | null;
+}
+
+export interface Progress { planned: number; answered: number; correct: number; wrong: number; percent: number }
+export interface Streak { current: number; longest: number; studiedToday: boolean }
+
+export interface Card {
+  wordId: string;
+  mode: CardMode;
+  isNew: boolean;
+  box: number;
+  pos: string | null;
+  meaning?: string;
+  options?: string[];
+  speakText?: string;
+  audioUrl?: string | null;
+}
+export interface StartResp { session: { id: string; mode: string }; progress: Progress; cards: Card[] }
+export interface AnswerResp {
+  isCorrect: boolean;
+  almost: boolean;
+  correctAnswer: { term: string; pos: string | null; meaning: string; example: string | null; audioUrl: string | null };
+  requeue: { afterCards: number; needCorrect: number } | null;
+  word: { box: number; nextReviewAt: string };
+  progress: Progress;
+  streak: Streak;
+}
+
+export interface ImportItem { line?: number; term: string; pos: string | null; meaning: string }
+export interface Preview {
+  summary: { valid: number; duplicates: number; errors: number };
+  valid: ImportItem[];
+  duplicates: { item: ImportItem; reason: 'in_db' | 'in_file'; existingMeaning?: string }[];
+  errors: { line: number; raw: string; reason: string }[];
+}
+
+export interface Overview {
+  streak: Streak;
+  todayAnswers: number;
+}
+export interface DeckStats {
+  levels: { new: number; learning: number; mastered: number };
+  weakWords: { wordId: string; term: string; meaning: string; wrongCount: number; correctCount: number; lapses: number; box: number }[];
+  retention: { last7: { total: number; rate: number | null }; last30: { total: number; rate: number | null } };
+}
