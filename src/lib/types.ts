@@ -29,18 +29,22 @@ export interface Word {
 export interface Progress { planned: number; answered: number; correct: number; wrong: number; percent: number }
 export interface Streak { current: number; longest: number; studiedToday: boolean }
 
-export interface Card {
-  wordId: string;
-  deckId: string;
-  deckName: string;
+/** Một "vòng" của thẻ: mỗi từ được hỏi lần lượt qua nhiều kiểu (chọn thẻ -> nghe -> gõ). */
+export interface Round {
   mode: CardMode;
-  isNew: boolean;
-  box: number;
-  pos: string | null;
   meaning?: string;
   options?: string[];
   speakText?: string;
   audioUrl?: string | null;
+}
+export interface Card {
+  wordId: string;
+  deckId: string;
+  deckName: string;
+  isNew: boolean;
+  box: number;
+  pos: string | null;
+  rounds: Round[];
 }
 export interface StartResp { session: { id: string; mode: string }; progress: Progress; progressByDeck: Record<string, Progress>; cards: Card[] }
 export interface AnswerResp {
