@@ -31,6 +31,8 @@ export interface Streak { current: number; longest: number; studiedToday: boolea
 
 export interface Card {
   wordId: string;
+  deckId: string;
+  deckName: string;
   mode: CardMode;
   isNew: boolean;
   box: number;
@@ -40,8 +42,9 @@ export interface Card {
   speakText?: string;
   audioUrl?: string | null;
 }
-export interface StartResp { session: { id: string; mode: string }; progress: Progress; cards: Card[] }
+export interface StartResp { session: { id: string; mode: string }; progress: Progress; progressByDeck: Record<string, Progress>; cards: Card[] }
 export interface AnswerResp {
+  deckId: string;
   isCorrect: boolean;
   almost: boolean;
   correctAnswer: { term: string; pos: string | null; meaning: string; example: string | null; audioUrl: string | null };

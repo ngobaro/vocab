@@ -120,3 +120,4 @@ textarea { resize: vertical; font-family: ui-monospace, Consolas, monospace; mar
 .heat-cell.l1 { background: #bbf7d0; } .heat-cell.l2 { background: #4ade80; } .heat-cell.l3 { background: #16a34a; }
 
 @media (max-width: 560px) { .hide-sm { display: none; } .prompt { font-size: 1.5rem; } .topbar { gap: 8px; padding: 8px 10px; } }
+.option.dim { opacity: .5; }

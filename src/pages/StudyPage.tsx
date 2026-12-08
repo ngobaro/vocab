@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MODE_INFO } from '../components/ModePicker';
 import { ErrorBox, ProgressBar, Spinner } from '../components/ui';
 import { post } from '../lib/api';
@@ -9,15 +9,25 @@ import type { AnswerResp, Card, Mode, Progress, StartResp, Streak } from '../lib
 type Phase = 'loading' | 'error' | 'empty' | 'play' | 'done';
 
 export default function StudyPage() {
-  const { deckId = '' } = useParams();
   const [sp] = useSearchParams();
+  const decksParam = sp.get('decks') ?? '';
+  const isMulti = decksParam === 'all' || decksParam.includes(',');
+  const backTo = !isMulti && decksParam ? `/decks/${decksParam}` : '/';
   const mode = (sp.get('mode') ?? 'mixed') as Mode;
   const nav = useNavigate();
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState('');
   const [queue, setQueue] = useState<Card[]>([]);
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const [progressMap, setProgressMap] = useState<Record<string, Progress>>({});
+  // tiến độ gộp của tất cả kho đang khảo
+  const progress = useMemo<Progress | null>(() => {
+    const list = Object.values(progressMap);
+    if (!list.length) return null;
+    const sum = (k: 'planned' | 'answered' | 'correct' | 'wrong') => list.reduce((n, p) => n + p[k], 0);
+    const planned = sum('planned'), answered = sum('answered');
+    return { planned, answered, correct: sum('correct'), wrong: sum('wrong'), percent: planned > 0 ? Math.min(100, Math.round((answered / planned) * 100)) : 0 };
+  }, [progressMap]);
   const [streak, setStreak] = useState<Streak | null>(null);
   const [result, setResult] = useState<AnswerResp | null>(null);
   const [picked, setPicked] = useState('');
@@ -35,10 +45,11 @@ export default function StudyPage() {
   const start = useCallback(async () => {
     setPhase('loading'); setError('');
     try {
-      const r = await post<StartResp>('/study/sessions', { deckId, mode });
+      const body = decksParam === 'all' ? { allDecks: true, mode } : { deckIds: decksParam.split(',').filter(Boolean), mode };
+      const r = await post<StartResp>('/study/sessions', body);
       sessionId.current = r.session.id;
       need.current = {};
-      setProgress(r.progress);
+      setProgressMap(r.progressByDeck);
       setQueue(r.cards);
       setTally({ right: 0, wrong: 0 });
       setResult(null); setPicked(''); setTyped('');
@@ -46,7 +57,7 @@ export default function StudyPage() {
     } catch (e) {
       setError((e as Error).message); setPhase('error');
     }
-  }, [deckId, mode]);
+  }, [decksParam, mode]);
 
   useEffect(() => {
     if (started.current) return; // tránh tạo 2 phiên khi React StrictMode chạy effect 2 lần
@@ -74,7 +85,7 @@ export default function StudyPage() {
       });
       setPicked(answer);
       setResult(r);
-      setProgress(r.progress);
+      setProgressMap((m) => ({ ...m, [r.deckId]: r.progress }));
       setStreak(r.streak);
       setTally((t) => ({ right: t.right + (r.isCorrect ? 1 : 0), wrong: t.wrong + (r.isCorrect ? 0 : 1) }));
       if (card.mode !== 'listen') playWord(r.correctAnswer.term, r.correctAnswer.audioUrl);
@@ -132,7 +143,7 @@ export default function StudyPage() {
       <h3>Hôm nay không còn từ nào cần khảo trong kho này!</h3>
       {progress && <p className="muted">Tiến độ hôm nay: {progress.percent}% ({progress.answered}/{progress.planned})</p>}
       <p className="muted small-text">Thêm từ mới hoặc quay lại vào ngày mai để ôn các từ đến hạn.</p>
-      <div className="row center-row"><Link className="btn" to={`/decks/${deckId}`}>Về kho</Link><Link className="btn primary" to="/">Trang chủ</Link></div>
+      <div className="row center-row">{!isMulti && <Link className="btn" to={backTo}>Về kho</Link>}<Link className="btn primary" to="/">Trang chủ</Link></div>
     </div>
   );
   if (phase === 'done') return (
@@ -144,7 +155,7 @@ export default function StudyPage() {
       {streak && <p>🔥 Chuỗi vàng: <b>{streak.current}</b> ngày</p>}
       <div className="row center-row wrap">
         <button className="btn" onClick={() => { started.current = true; void start(); }}>Khảo tiếp</button>
-        <Link className="btn" to={`/decks/${deckId}`}>Về kho</Link>
+        {!isMulti && <Link className="btn" to={backTo}>Về kho</Link>}
         <Link className="btn primary" to="/">Trang chủ</Link>
       </div>
     </div>
@@ -163,7 +174,7 @@ export default function StudyPage() {
       {progress && <ProgressBar percent={progress.percent} label={`Hôm nay ${progress.percent}% (${progress.answered}/${progress.planned})`} />}
 
       <div className="card flash" key={turn}>
-        {card.isNew && <span className="tag">Từ mới</span>}
+        {isMulti && <span className="tag">📁 {card.deckName}</span>}{card.isNew && <span className="tag">Từ mới</span>}
         {isListen ? (
           <>
             <div className="muted">Nghe và gõ lại từ bạn nghe được</div>

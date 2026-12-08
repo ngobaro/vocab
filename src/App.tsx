@@ -14,7 +14,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="decks/:id" element={<DeckPage />} />
-          <Route path="study/:deckId" element={<StudyPage />} />
+          <Route path="study" element={<StudyPage />} />
           <Route path="stats" element={<StatsPage />} />
           <Route path="*" element={<div className="card center">Không tìm thấy trang.</div>} />
         </Route>

@@ -10,6 +10,7 @@ export default function Dashboard() {
   const decks = useAsync(() => get<Deck[]>('/decks'), []);
   const overview = useAsync(() => get<Overview>('/stats/overview'), []);
   const [study, setStudy] = useState<Deck | null>(null);
+  const [studyMany, setStudyMany] = useState(false);
   const [creating, setCreating] = useState(false);
   const streak = overview.data?.streak;
 
@@ -27,7 +28,12 @@ export default function Dashboard() {
 
       <div className="row between">
         <h2>Kho học của bạn</h2>
-        <button className="btn primary" onClick={() => setCreating(true)}>+ Tạo kho</button>
+        <div className="row">
+          {(decks.data?.filter((d) => d.wordCount > 0).length ?? 0) > 1 && (
+            <button className="btn primary" onClick={() => setStudyMany(true)}>▶ Khảo nhiều kho / tất cả</button>
+          )}
+          <button className="btn" onClick={() => setCreating(true)}>+ Tạo kho</button>
+        </div>
       </div>
 
       <ErrorBox message={decks.error} onRetry={decks.reload} />
@@ -56,7 +62,8 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {study && <ModePicker deck={study} onClose={() => setStudy(null)} />}
+      {study && <ModePicker decks={[study]} onClose={() => setStudy(null)} />}
+      {studyMany && decks.data && <ModePicker decks={decks.data} selectable onClose={() => setStudyMany(false)} />}
       {creating && <CreateDeck onClose={() => setCreating(false)} onDone={() => { setCreating(false); decks.reload(); }} />}
     </>
   );

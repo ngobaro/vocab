@@ -42,7 +42,7 @@ export default function DeckPage() {
       {tab === 'words' && <WordList deckId={id} refreshKey={refreshKey} onChanged={decks.reload} />}
       {tab === 'add' && <AddWords deckId={id} onSaved={() => { setRefreshKey((k) => k + 1); decks.reload(); }} goList={() => setTab('words')} />}
       {tab === 'settings' && <Settings deck={deck} onSaved={decks.reload} />}
-      {study && <ModePicker deck={deck} onClose={() => setStudy(false)} />}
+      {study && <ModePicker decks={[deck]} onClose={() => setStudy(false)} />}
     </>
   );
 }
