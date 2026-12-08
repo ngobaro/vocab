@@ -17,10 +17,13 @@ Vite tự chuyển mọi request `/api/*` sang `http://localhost:3000` (xem `vit
 | `/login` | Đăng nhập / đăng ký (SĐT + mật khẩu 8–12 ký tự) |
 | `/` | Chuỗi vàng, danh sách kho + % hoàn thành hôm nay, tạo kho, bắt đầu khảo |
 | `/decks/:id` | Từ vựng (tìm, sửa, xóa, nghe), Thêm/Import (gõ tay, dán text, file .docx có xem trước), Cài đặt kho, xuất .txt |
-| `/study/:deckId?mode=` | Khảo bài: chọn thẻ / nghe-gõ / Việt-gõ / trộn. Phím tắt: `1-4` chọn đáp án, `Enter` tiếp |
+| `/study?decks=<id\|id1,id2\|all>&modes=choose,listen,type` | Khảo 1 kho, nhiều kho hoặc tất cả kho. Khảo bài: chọn thẻ / nghe-gõ / Việt-gõ / trộn. Phím tắt: `1-4` chọn đáp án, `Enter` tiếp |
 | `/stats` | Chuỗi vàng, lịch học 16 tuần, mức thuộc, tỉ lệ đúng, từ hay sai |
 
 Từ trả lời sai sẽ được chèn lại sau vài thẻ và phải đúng mới cho qua. Mỗi câu lưu ngay lên server nên thoát giữa chừng không mất tiến độ.
+
+## Test
+`npm test` chạy test mô phỏng một phiên khảo đủ 3 kiểu (kể cả khi server trả lời chậm) để chắc chắn không bị trắng trang.
 
 ## Deploy lên Vercel
 1. Đẩy thư mục lên GitHub, import vào Vercel (Framework: Vite, build `npm run build`, output `dist`).

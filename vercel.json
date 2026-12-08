@@ -1,13 +1,6 @@
-
 {
   "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://api-vocab.onrender.com/api/:path*"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/api/:path*", "destination": "https://TEN-APP-CUA-BAN.onrender.com/api/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
