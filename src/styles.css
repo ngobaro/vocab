@@ -121,3 +121,7 @@ textarea { resize: vertical; font-family: ui-monospace, Consolas, monospace; mar
 
 @media (max-width: 560px) { .hide-sm { display: none; } .prompt { font-size: 1.5rem; } .topbar { gap: 8px; padding: 8px 10px; } }
 .option.dim { opacity: .5; }
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.chip.full { background: var(--ok-bg); color: var(--ok); border-color: transparent; font-weight: 600; }

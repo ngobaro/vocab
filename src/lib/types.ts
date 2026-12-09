@@ -13,7 +13,7 @@ export interface Deck {
   defaultMode: Mode;
   wordCount: number;
   dueCount: number;
-  today: { planned: number; answered: number; percent: number };
+  today: Progress;
 }
 
 export interface Word {
@@ -26,7 +26,20 @@ export interface Word {
   audioUrl: string | null;
 }
 
-export interface Progress { planned: number; answered: number; correct: number; wrong: number; percent: number }
+export type ModeCounts = Record<CardMode, { done: number; total: number }>;
+/** Tiến độ hôm nay của 1 kho: tính theo "nhiệm vụ" = từ × kiểu (chọn thẻ / nghe / gõ) */
+export interface Progress {
+  pass: number; // 1 = theo lịch, >= 2 = học lại
+  planned: number; // số từ trong kế hoạch hôm nay
+  tasksTotal: number;
+  tasksDone: number;
+  percent: number;
+  wordsDone: number; // số từ đã xong đủ các kiểu
+  modes: ModeCounts;
+  correct: number;
+  wrong: number;
+  availableModes: CardMode[];
+}
 export interface Streak { current: number; longest: number; studiedToday: boolean }
 
 /** Một "vòng" của thẻ: mỗi từ được hỏi lần lượt qua nhiều kiểu (chọn thẻ -> nghe -> gõ). */
@@ -49,6 +62,7 @@ export interface Card {
 export interface StartResp { session: { id: string; mode: string }; progress: Progress; progressByDeck: Record<string, Progress>; cards: Card[] }
 export interface AnswerResp {
   deckId: string;
+  practice: boolean;
   isCorrect: boolean;
   almost: boolean;
   correctAnswer: { term: string; pos: string | null; meaning: string; example: string | null; audioUrl: string | null };

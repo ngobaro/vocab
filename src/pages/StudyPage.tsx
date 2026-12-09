@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { MODE_INFO } from '../components/ModePicker';
+import { ModeProgress } from '../components/ModeProgress';
 import { ErrorBox, ProgressBar, Spinner } from '../components/ui';
 import { post } from '../lib/api';
+import { MODE_INFO } from '../lib/modes';
+import { sumProgress } from '../lib/progress';
 import { playWord } from '../lib/speech';
 import type { AnswerResp, Card, Progress, StartResp, Streak } from '../lib/types';
 
@@ -11,7 +13,7 @@ type Phase = 'loading' | 'error' | 'empty' | 'play' | 'done';
 interface Item { card: Card; r: number }
 
 export default function StudyPage() {
-  const [sp] = useSearchParams();
+  const [sp, setSp] = useSearchParams();
   const decksParam = sp.get('decks') ?? '';
   const modesParam = sp.get('modes') ?? 'choose,listen,type';
   const isMulti = decksParam === 'all' || decksParam.includes(',');
@@ -34,24 +36,28 @@ export default function StudyPage() {
   const extra = useRef<Record<string, number>>({}); // số lần đúng còn phải làm thêm ở vòng đang sửa (từ hay quên)
   const shownAt = useRef(Date.now());
   const started = useRef(false);
+  const restartRef = useRef(sp.get('restart') === '1'); // "Học lại": chỉ gửi restart đúng 1 lần
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // tiến độ gộp của tất cả kho đang khảo
+  // tiến độ gộp của tất cả kho đang khảo (tính theo nhiệm vụ = từ x kiểu)
   const progress = useMemo<Progress | null>(() => {
     const list = Object.values(progressMap);
-    if (!list.length) return null;
-    const sum = (k: 'planned' | 'answered' | 'correct' | 'wrong') => list.reduce((n, p) => n + p[k], 0);
-    const planned = sum('planned'), answered = sum('answered');
-    return { planned, answered, correct: sum('correct'), wrong: sum('wrong'), percent: planned > 0 ? Math.min(100, Math.round((answered / planned) * 100)) : 0 };
+    return list.length ? sumProgress(list) : null;
   }, [progressMap]);
 
   const start = useCallback(async () => {
     setPhase('loading'); setError('');
     try {
       const modes = modesParam.split(',').filter(Boolean);
-      const body = decksParam === 'all' ? { allDecks: true, modes } : { deckIds: decksParam.split(',').filter(Boolean), modes };
+      const restart = restartRef.current || undefined;
+      const body = decksParam === 'all' ? { allDecks: true, modes, restart } : { deckIds: decksParam.split(',').filter(Boolean), modes, restart };
       const r = await post<StartResp>('/study/sessions', body);
       sessionId.current = r.session.id;
+      if (restartRef.current) {
+        // đã mở lượt mới: bỏ ?restart khỏi URL để F5 không mở thêm lượt nữa
+        restartRef.current = false;
+        setSp((p) => { p.delete('restart'); return p; }, { replace: true });
+      }
       extra.current = {};
       setProgressMap(r.progressByDeck);
       setQueue(r.cards.map((card) => ({ card, r: 0 })));
@@ -68,6 +74,8 @@ export default function StudyPage() {
     started.current = true;
     void start();
   }, [start]);
+
+  const restartStudy = () => { restartRef.current = true; started.current = true; void start(); };
 
   const cur = queue[0];
   const card = cur?.card;
@@ -153,29 +161,55 @@ export default function StudyPage() {
       <Link to={backTo}>← Quay lại</Link>
     </div>
   );
-  if (phase === 'empty') return (
-    <div className="card center">
-      <div className="big">🎉</div>
-      <h3>Hôm nay không còn từ nào cần khảo!</h3>
-      {progress && <p className="muted">Tiến độ hôm nay: {progress.percent}% ({progress.answered}/{progress.planned})</p>}
-      <p className="muted small-text">Thêm từ mới hoặc quay lại vào ngày mai để ôn các từ đến hạn.</p>
-      <div className="row center-row">{!isMulti && <Link className="btn" to={backTo}>Về kho</Link>}<Link className="btn primary" to="/">Trang chủ</Link></div>
-    </div>
-  );
-  if (phase === 'done') return (
-    <div className="card center">
-      <div className="big">🏁</div>
-      <h2>Hoàn thành phiên khảo!</h2>
-      <p>Đúng <b className="ok-text">{tally.right}</b> · Sai <b className="bad-text">{tally.wrong}</b></p>
-      {progress && <ProgressBar percent={progress.percent} label={`Hôm nay: ${progress.percent}% (${progress.answered}/${progress.planned})`} />}
-      {streak && <p>🔥 Chuỗi vàng: <b>{streak.current}</b> ngày</p>}
-      <div className="row center-row wrap">
-        <button className="btn" onClick={() => { started.current = true; void start(); }}>Khảo tiếp</button>
-        {!isMulti && <Link className="btn" to={backTo}>Về kho</Link>}
-        <Link className="btn primary" to="/">Trang chủ</Link>
+  if (phase === 'empty') {
+    const allDone = !!progress && progress.tasksTotal > 0 && progress.percent >= 100;
+    const partial = !!progress && progress.tasksTotal > 0 && !allDone;
+    return (
+      <div className="card center">
+        <div className="big">{allDone ? '🎉' : partial ? '👍' : '✅'}</div>
+        <h3>
+          {allDone ? 'Bạn đã hoàn thành 100% hôm nay!' : partial ? 'Các kiểu bạn chọn đã xong hết rồi' : 'Hôm nay không còn từ nào cần khảo!'}
+        </h3>
+        {progress && progress.tasksTotal > 0 && (
+          <>
+            <ProgressBar percent={progress.percent} label={`Hôm nay ${progress.percent}% (${progress.tasksDone}/${progress.tasksTotal})`} />
+            <ModeProgress progress={progress} />
+          </>
+        )}
+        {partial && <p className="muted small-text">Còn các kiểu chưa xong (xem số ở trên). Quay lại, tick thêm kiểu đó để làm tiếp.</p>}
+        {!progress?.tasksTotal && <p className="muted small-text">Thêm từ mới, hoặc bấm "Luyện tập" để ôn lại một ít từ trong kho.</p>}
+        <div className="row center-row wrap">
+          <button className="btn primary" onClick={restartStudy}>{progress?.tasksTotal ? '🔁 Học lại' : '🔁 Luyện tập'}</button>
+          {!isMulti && <Link className="btn" to={backTo}>Về kho</Link>}
+          <Link className="btn" to="/">Trang chủ</Link>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
+  if (phase === 'done') {
+    const allDone = !!progress && progress.tasksTotal > 0 && progress.percent >= 100;
+    return (
+      <div className="card center">
+        <div className="big">{allDone ? '🎉' : '🏁'}</div>
+        <h2>{allDone ? 'Hoàn thành 100%!' : 'Xong phiên khảo!'}</h2>
+        <p>Đúng <b className="ok-text">{tally.right}</b> · Sai <b className="bad-text">{tally.wrong}</b></p>
+        {progress && (
+          <>
+            <ProgressBar percent={progress.percent} label={`Hôm nay ${progress.percent}% (${progress.tasksDone}/${progress.tasksTotal})`} />
+            <ModeProgress progress={progress} />
+            <p className="muted small-text">Đã xong đủ cả 3 kiểu: {progress.wordsDone}/{progress.planned} từ</p>
+          </>
+        )}
+        {streak && <p>🔥 Chuỗi vàng: <b>{streak.current}</b> ngày</p>}
+        <div className="row center-row wrap">
+          {!allDone && <button className="btn primary" onClick={() => { started.current = true; void start(); }}>Khảo tiếp</button>}
+          <button className={`btn ${allDone ? 'primary' : ''}`} onClick={restartStudy}>🔁 Học lại</button>
+          {!isMulti && <Link className="btn" to={backTo}>Về kho</Link>}
+          <Link className="btn" to="/">Trang chủ</Link>
+        </div>
+      </div>
+    );
+  }
   if (!card || !round) return <Spinner text="Đang kết thúc…" />; // an toàn: không bao giờ render khi hết thẻ
 
   const isChoose = round.mode === 'choose';
@@ -188,7 +222,15 @@ export default function StudyPage() {
         <span className="muted small-text">{MODE_INFO[round.mode].icon} {MODE_INFO[round.mode].title} · còn {queue.length} lượt</span>
         <span className="muted small-text">✅ {tally.right} ❌ {tally.wrong}</span>
       </div>
-      {progress && <ProgressBar percent={progress.percent} label={`Hôm nay ${progress.percent}% (${progress.answered}/${progress.planned})`} />}
+      {progress && (
+        <>
+          <ProgressBar percent={progress.percent} label={`Hôm nay ${progress.percent}% (${progress.tasksDone}/${progress.tasksTotal})`} />
+          <div className="row between wrap">
+            <ModeProgress progress={progress} />
+            {progress.pass > 1 && <span className="tag" title="Học lại không ảnh hưởng lịch ôn dài hạn">🔁 Học lại · lượt {progress.pass - 1}</span>}
+          </div>
+        </>
+      )}
 
       <div className="card flash" key={`${turn}-${card.wordId}-${cur.r}`}>
         <div className="row center-row wrap" style={{ marginTop: 0 }}>

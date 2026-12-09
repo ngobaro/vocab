@@ -1,6 +1,8 @@
 import { FormEvent, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ModePicker, MODE_INFO } from '../components/ModePicker';
+import { ModePicker } from '../components/ModePicker';
+import { ModeProgress } from '../components/ModeProgress';
+import { MODE_INFO } from '../lib/modes';
 import { ErrorBox, Spinner } from '../components/ui';
 import { del, get, patch, post, request } from '../lib/api';
 import { useAsync, useDebounced } from '../lib/hooks';
@@ -28,7 +30,8 @@ export default function DeckPage() {
         <div>
           <Link to="/" className="muted">← Trang chủ</Link>
           <h2 style={{ margin: '4px 0' }}>{deck.name}</h2>
-          <div className="muted small-text">{deck.wordCount} từ · đến hạn hôm nay: {deck.dueCount} · hôm nay {deck.today.percent}%</div>
+          <div className="muted small-text">{deck.wordCount} từ · đến hạn hôm nay: {deck.dueCount} · hôm nay {deck.today.percent}%{deck.today.pass > 1 ? ` · lượt học lại ${deck.today.pass - 1}` : ''}</div>
+          {deck.today.tasksTotal > 0 && <ModeProgress progress={deck.today} />}
         </div>
         <button className="btn primary" disabled={deck.wordCount === 0} onClick={() => setStudy(true)}>▶ Khảo bài</button>
       </div>
